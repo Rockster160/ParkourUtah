@@ -7,7 +7,7 @@ class CustomLogger
     end
 
     def log_blip!(with_color="\e[0m")
-      File.open("log/custom_logger.txt", "a+") { |f| f << "#{with_color}.\e[0m" }
+      file << "#{with_color}.\e[0m"
     end
 
     def log(message, user=nil, cart_id=nil, request=nil)
@@ -33,7 +33,12 @@ class CustomLogger
         })
       end
       Rails.logger.info "\nCustomLogger: #{message_to_log}\n\n"
-      File.open("log/custom_logger.txt", "a+"){|f| f << message_to_log }
+      file << message_to_log
+    end
+
+    # Logger#<< writes the text as-is, and rotates at 5MB keeping the current file and 4 old ones.
+    def file
+      @file ||= ::Logger.new("log/custom_logger.txt", 5, 5.megabytes)
     end
 
     def filter_hash(hash)

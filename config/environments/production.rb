@@ -56,6 +56,10 @@ Rails.application.configure do
   # when problems arise.
   config.log_level = :info
   config.log_formatter = ::Logger::Formatter.new
+  # Rotates at 100MB, keeping the current file and 4 old ones. A custom logger skips Rails'
+  # own formatter assignment, so it is set here.
+  config.logger = ActiveSupport::Logger.new(Rails.root.join("log/production.log"), 5, 100.megabytes)
+  config.logger.formatter = config.log_formatter
 
   # config.log_formatter = ::Logger::Formatter.new
 

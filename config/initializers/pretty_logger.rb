@@ -1,3 +1,10 @@
+# The gem's logger never rotates; this one rotates at 20MB, keeping the current file and 4 old ones.
+::PrettyLogger.module_eval do
+  def self.instance
+    @instance ||= ::ActiveSupport::Logger.new("log/custom.log", 5, 20.megabytes)
+  end
+end
+
 # Override default from PrettyLogger
 ::PrettyLogger::RequestLogger.class_eval do
   def pretty_user

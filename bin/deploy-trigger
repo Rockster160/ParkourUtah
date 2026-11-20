@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
+# Ships what `deploy` (~/code/scripts/helpers/deploy.sh) just committed and
+# pushed: the server pulls the branch, migrates, precompiles and restarts.
+# Handed the branch as $1 / $DEPLOY_BRANCH. Run it alone to redeploy as is.
 set -e
 
 SERVER="deploy@parkourutah.com"
 APP_DIR="/home/deploy/parkourutah/current"
-BRANCH="${1:-master}"
+BRANCH="${1:-${DEPLOY_BRANCH:-master}}"
 
 log() { echo -e "\033[96m==> $1\033[0m"; } # Local log function
 err() { echo -e "\033[91m==> ERROR: $1\033[0m"; } # Local error function
-
-git push origin "$BRANCH" || { err "Failed to push branch $BRANCH"; exit 1; }
 
 log "Deploying branch: $BRANCH"
 
