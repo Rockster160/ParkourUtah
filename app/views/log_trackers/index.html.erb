@@ -2,7 +2,8 @@
   <%= link_to "Back to Dashboard", dashboard_path, class: 'pkut-btn' %>
 
   <div class="text-center">
-    <%= paginate @loggers %>
+    <%= link_to_prev_page @loggers, "Newer", class: 'pkut-btn' %>
+    <%= link_to_next_page @loggers, "Older", class: 'pkut-btn' %>
   </div>
 
   <div class="ttable wide striped bordered log-tracker-table">
