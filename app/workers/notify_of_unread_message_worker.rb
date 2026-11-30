@@ -14,6 +14,7 @@ class NotifyOfUnreadMessageWorker
       users_to_notify = message.chat_room.chat_room_users.where(has_unread_messages: true).map(&:user) - [message.sent_from]
 
       users_to_notify.each do |user_to_notify|
+        next unless user_to_notify.can_receive_sms?
         SmsMailerWorker.perform_async(user_to_notify.phone_number, "You've received a message from ParkourUtah!\n#{chat_room_link}")
       end
     end

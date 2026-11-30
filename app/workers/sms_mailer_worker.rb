@@ -5,7 +5,9 @@ class SmsMailerWorker
 
   # Twilio's "recipient has opted out / From-To pair violates a blacklist rule" code.
   BLACKLIST_ERROR_CODE = 21610
-  ALERT_NUMBER = '+13852599640'
+  # Twilio codes meaning the number itself can never receive a text: 21211 is an invalid
+  # "To" number, 21614 is a number that isn't a mobile (a landline).
+  UNTEXTABLE_ERROR_CODES = [21211, 21614]
   PKUT_NUMBER = '+18444355867'
 
   def perform(num, msg)
@@ -24,7 +26,7 @@ class SmsMailerWorker
         )
       rescue Twilio::REST::RestError => e
         handle_failure(num, msg, e)
-        return true if blacklisted?(e)
+        return true if blacklisted?(e) || untextable?(e)
       end
     end
   end
@@ -35,25 +37,37 @@ class SmsMailerWorker
     error.code == BLACKLIST_ERROR_CODE || error.message.to_s.include?("blacklist")
   end
 
+  def untextable?(error)
+    UNTEXTABLE_ERROR_CODES.include?(error.code)
+  end
+
   def handle_failure(num, msg, error)
     if blacklisted?(error)
       last_message_to(num, msg).try(:error!, "Blacklisted")
-      if user = User.by_phone_number(num).first
-        user.update(can_receive_sms: false)
-      else
-        alert_support("No user found!! Number: #{num}", num)
-      end
+      users = stop_texting(num)
+      alert_support("SMS blacklisted, but no user found: #{num}") if users.none?
+    elsif untextable?(error)
+      last_message_to(num, msg).try(:error!, error.message)
+      users = stop_texting(num)
+      accounts = users.map { |user| "##{user.id} #{user.email}" }.join(", ").presence || "no user found"
+      alert_support("SMS failed: #{num}: #{error.message}\nTexting turned off for: #{accounts}")
     else
       last_message_to(num, msg).try(:error!, error.message)
-      alert_support("SMS failed: #{num}: #{error.message}", num)
+      alert_support("SMS failed: #{num}: #{error.message}")
     end
   end
 
-  # Never alert about a failure to deliver to the alert number itself- that
-  # would enqueue another failing job, and another, forever.
-  def alert_support(body, failed_number)
-    return if strip_phone_number(failed_number) == strip_phone_number(ALERT_NUMBER)
-    SmsMailerWorker.perform_async(ALERT_NUMBER, body)
+  # Every scheduled text checks can_receive_sms, so this stops them for good. Changing the
+  # phone number on the account turns it back on.
+  def stop_texting(num)
+    return [] if strip_phone_number(num).blank?
+    users = User.by_phone_number(num).to_a
+    users.each { |user| user.update(can_receive_sms: false) }
+    users
+  end
+
+  def alert_support(body)
+    SlackNotifier.notify(body, "#server-errors")
   end
 
   def last_message_to(num, msg)
