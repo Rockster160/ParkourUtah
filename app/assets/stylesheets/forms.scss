@@ -125,13 +125,26 @@
     top: 20px;
     padding-left: 10px;
     content: '(Required)';
+    pointer-events: none;
   }
-  .what-is-pin {
-    position: absolute;
-    top: -30px;
-    right: 5px;
-    width: 70px;
-  }
+}
+
+// Sits beside the PIN box rather than over it, with room on both sides so a tap meant for the
+// box or the remove icon can't land on it
+.what-is-pin {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0 12px 0 10px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  line-height: 20px;
+  text-align: center;
+  font-weight: bold;
+  text-decoration: none;
+  vertical-align: middle;
+  &:hover, &:focus { text-decoration: none; }
 }
 
 .pkut-textarea {
