@@ -10,6 +10,7 @@ $(document).ready(function() {
     var channel_id = "room_" + room_id;
     var currently_typing = {};
     var unread_count = 0;
+    var last_typing_sent_at = 0;
 
     App.messages = App.cable.subscriptions.create({
       channel: "MessageChannel",
@@ -51,7 +52,12 @@ $(document).ready(function() {
       if (evt.keyCode == KEY_EVENT_ENTER && !evt.shiftKey) {
         $form.submit();
       } else if (evt.keyCode != KEY_EVENT_BACKSPACE && evt.keyCode != KEY_EVENT_DELETE) {
-        App.messages.user_is_typing();
+        // Receivers keep the indicator up for 3s, so once a second keeps it steady.
+        var now = Date.now();
+        if (now - last_typing_sent_at >= 1000) {
+          last_typing_sent_at = now;
+          App.messages.user_is_typing();
+        }
       }
     }).focus(function() {
       markMessagesAsRead()

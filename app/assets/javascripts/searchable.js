@@ -28,6 +28,8 @@ $('.selector').searchableFromSelect()
 (function ( $ ) {
   var unique_searchable_id = 0, current_searchable_request = undefined;
   var dropdownMaxValues = 10, keyEventUp = 38, keyEventDown = 40, keyEventEnter = 13, keyEventEsc = 27;
+  // How long typing has to pause before the search request is sent.
+  var searchDelayMs = 300;
 
   var encodeObjToStr = function(obj) {
     return encodeURIComponent(JSON.stringify(obj));
@@ -101,6 +103,7 @@ $('.selector').searchableFromSelect()
 
     $(this).each(function() {
       var $searchableField = $(this), current_uniq_id = unique_searchable_id, paramKey = options["paramKey"] || $searchableField.attr("name") || "q";
+      var pending_search_timer, last_searched_value;
       unique_searchable_id += 1;
 
       $searchableField.attr("data-uniq-searchable-id", current_uniq_id);
@@ -133,22 +136,20 @@ $('.selector').searchableFromSelect()
       }).on('keyup', function(e) {
         // If a user clicks any key, update the dropdown options with the new entered value.
         if (e.which != keyEventEsc) {
-          if ($.inArray(e.which, [keyEventUp, keyEventDown, keyEventEnter]) == -1) {
+          // Keys that don't change the text (Shift, arrows, Enter) reuse the last results.
+          if ($searchableField.val() !== last_searched_value) {
             inputHasChanged = true;
           }
           if (!(e.which === keyEventUp || e.which === keyEventDown)) {
-            populateDropdownFromInput();
+            populateDropdownFromInput(searchDelayMs);
           }
         }
       }).on('focus', function() {
         // Automatically populate the dropdown when it is focused.
-        populateDropdownFromInput();
+        populateDropdownFromInput(0);
       }).on('blur', function() {
         // When the dropdown loses focus, get rid of the dropdown.
-        if (current_searchable_request) {
-          current_searchable_request.abort();
-          current_searchable_request = undefined;
-        }
+        cancelPendingSearch();
         hideDropdowns();
       }).on('selected-option', function(evt, optionVal) {
         var option_str = encodeObjToStr(optionVal);
@@ -165,14 +166,14 @@ $('.selector').searchableFromSelect()
         $('.js-searchable-menu').remove();
       }
 
-      var findOptionsFromSearchString = function(search_string)  {
+      var findOptionsFromSearchString = function(search_string, delay)  {
         var validOptions = optionsList;
 
         if (getOptionsFromUrl) {
           if ((storeUrlOptions || !inputHasChanged) && Object.keys(validOptions).length > 0) {
             populateDropdownWithOptions(validOptions);
           } else {
-            findOptionsByFuzzyTextUrl($searchableField.val());
+            findOptionsByFuzzyTextUrl(delay);
           }
         } else {
           var foundOptions = [], foundCount = 0;
@@ -218,8 +219,8 @@ $('.selector').searchableFromSelect()
         if (Object.keys(options).length > 0) { $('body').append(drop_down); }
       }
 
-      var populateDropdownFromInput = function() {
-        findOptionsFromSearchString($searchableField.val());
+      var populateDropdownFromInput = function(delay) {
+        findOptionsFromSearchString($searchableField.val(), delay);
       }
 
       var populateDropdownWithOptions = function(options) {
@@ -283,27 +284,41 @@ $('.selector').searchableFromSelect()
             return;
           }
         })
+        // Enter pressed while results are still loading has nothing to select yet.
+        if (selected_option === undefined) { return; }
         $searchableField.trigger('searchable:selected', selected_option);
         $searchableField.blur();
       }
 
-      var findOptionsByFuzzyTextUrl = function() {
-        var params = {}
-        params[paramKey] = $searchableField.val();
-
-        displayLoadingContainerForDropdown();
-
+      var cancelPendingSearch = function() {
+        clearTimeout(pending_search_timer);
+        pending_search_timer = undefined;
         if (current_searchable_request != undefined) {
           current_searchable_request.abort();
-        }
-        current_searchable_request = $.get(getOptionsFromUrl, params).success(function(data) {
-          hideDropdowns();
-          var arrayResponse = arrayOfOptionsFromUrlResponse(data) || [];
-          optionsList = arrayResponse.slice(0, max_dropdown_values);
-          populateDropdownWithOptions(optionsList)
-        }).complete(function() {
           current_searchable_request = undefined;
-        })
+        }
+      }
+
+      // Each keystroke restarts the timer, so only the value left after a pause is sent.
+      var findOptionsByFuzzyTextUrl = function(delay) {
+        displayLoadingContainerForDropdown();
+        cancelPendingSearch();
+
+        pending_search_timer = setTimeout(function() {
+          pending_search_timer = undefined;
+          var search_value = $searchableField.val(), params = {};
+          params[paramKey] = search_value;
+
+          current_searchable_request = $.get(getOptionsFromUrl, params).success(function(data) {
+            hideDropdowns();
+            var arrayResponse = arrayOfOptionsFromUrlResponse(data) || [];
+            optionsList = arrayResponse.slice(0, max_dropdown_values);
+            last_searched_value = search_value;
+            populateDropdownWithOptions(optionsList)
+          }).complete(function() {
+            current_searchable_request = undefined;
+          })
+        }, delay || 0);
       }
 
       var displayLoadingContainerForDropdown = function() {
