@@ -20,12 +20,18 @@ class IndexController < ApplicationController
     redirect_back fallback_location: account_path
   end
 
+  # Every failed request lands on these pages in the format it originally asked
+  # for, so a crawler's /robots.txt arrives wanting text. The pages only exist as
+  # HTML, and the status comes from the error route ("/404", "/422") that Rails
+  # forwarded to, so a missing page is not reported to crawlers as a 200.
   def page_not_found
     @protocol = "404"
+    render formats: :html, status: request.path_info.delete_prefix("/").to_i
   end
 
   def page_broken
     @protocol = "500"
+    render formats: :html, status: :internal_server_error
   end
 
   def index

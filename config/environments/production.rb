@@ -35,8 +35,11 @@ Rails.application.configure do
   config.assets.js_compressor = :terser
   # config.assets.css_compressor = :sass
 
+  # nginx only serves /assets, so requests for anything else in public/, like
+  # robots.txt and favicon.ico, reach Rails, which has to answer them itself.
+  config.public_file_server.enabled = true
+
   # Do not fallback to assets pipeline if a precompiled asset is missed.
-  config.public_file_server.enabled = false
   config.assets.compile = false
   config.assets.digest = true
 
