@@ -6,6 +6,10 @@ Rails.application.routes.draw do
   match '422', to: 'index#page_not_found', via: :all
   match '500', to: 'index#page_broken', via: :all
 
+  # Chrome asks for this on every page load while DevTools is open. Answering with an empty
+  # Rack response keeps it out of the controllers, so it never logs as a missing page.
+  get "/.well-known/appspecific/com.chrome.devtools.json", to: ->(_env) { [204, {}, []] }
+
   get :faq, to: "index#faq"
 
   get :flash_message, controller: "application"
